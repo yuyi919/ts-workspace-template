@@ -1,0 +1,8 @@
+{
+  "name": "@starter/smoke",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@starter/core": "workspace:*"
+  }
+}
