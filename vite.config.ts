@@ -8,7 +8,23 @@ export default defineConfig({
     pack: "./apps/server",
   },
   run: {
+    cache: { scripts: false, tasks: false },
+
     tasks: {
+      "build:workspace": { command: "vp run -r build:unit", cache: false },
+      "check:workspace": { command: "vp check", cache: false, dependsOn: ["build:workspace"] },
+      "test:workspace": { command: "vp test run", cache: false, dependsOn: ["build:workspace"] },
+      "smoke:packages": {
+        command: "node scripts/smoke-packages.mjs",
+        cache: false,
+        dependsOn: ["build:workspace"],
+      },
+      "verify:workspace": {
+        command: "node scripts/smoke-production.mjs",
+        cache: false,
+        dependsOn: ["check:workspace", "test:workspace", "smoke:packages"],
+      },
+
       "dev:stack": {
         command: "vp run -r --parallel watch:workspace",
         dependsOn: ["dev:prepare-libraries"],

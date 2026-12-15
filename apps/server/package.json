@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:unit": "vp pack",
     "watch:workspace": "vpx --watch ./src/server.ts"
   },
   "dependencies": {

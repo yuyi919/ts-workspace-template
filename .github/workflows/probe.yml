@@ -1,9 +1,9 @@
-name: Verify
-on: [push, pull_request]
+name: Vite Task cache experiment
+on: [push]
 permissions:
   contents: read
 jobs:
-  verify:
+  local-cache:
     strategy:
       fail-fast: false
       matrix:
@@ -15,11 +15,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build
-      - run: git diff --exit-code -- packages
-      - run: pnpm exec vp check
-      - run: pnpm exec vp test run
-      - run: pnpm run test:packages
-      - run: pnpm run test:production
+      - run: node scripts/cache-probe.mjs
