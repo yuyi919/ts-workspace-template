@@ -4,7 +4,7 @@
 
 - 所有 workspace 都有自己的 `tsconfig.json` 并继承根基础配置。区分浏览器、Node 与宿主无关源码；不要把 Node/DOM 全局顺手加进共享包。
 - 跨包只用显式 `workspace:*` 和公开导出，禁止相对跨包、深导入和循环；`apps` 可以消费 `packages`，不能反向依赖。HTTP 契约放 `packages/contract`，宿主无关纯工具放 `packages/shared`，I/O 由宿主入口持有。
-- Web 使用 `vp build`。需要单独产出 Node 或库制品的包，用自身 `vite.config.ts` 的 `pack` 与 `vp pack`；私有源码包不为形式上的一致性构建。改制品必须从产物本身验证。
+- 应用区分 Web 的 `vp build` 与 Node 的 `vp pack`。共享包统一用自身 `vite.config.ts` 的 `pack` 与 `vp pack`，默认 `unbundle: true`。由 `exports.enabled: true` 生成导出；不要手填产物路径或为未公开的内部模块开出口。改制品必须从产物本身验证。
 - 先写可重现的失败测试；架构改动说明候选、验证、未验证项与回滚条件。只在出现真实边界时增包。
 - 示例只用本机和合成数据。未经授权不推送现有项目主分支、不部署、不发布，不写入凭据或真实用户数据。
 
