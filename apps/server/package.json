@@ -1,0 +1,14 @@
+{
+  "name": "@starter/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:app": "vpx --watch ./src/server.ts",
+    "build:app": "vp pack"
+  },
+  "dependencies": {
+    "@starter/contract": "workspace:*",
+    "@starter/shared": "workspace:*",
+    "sirv": "catalog:"
+  }
+}

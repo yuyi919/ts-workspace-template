@@ -5,6 +5,7 @@ permissions:
 jobs:
   verify:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -18,4 +19,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vp check
       - run: pnpm exec vp test run
-      - run: pnpm exec vpx ./apps/smoke/src/main.ts
+      - run: pnpm run build
+      - run: pnpm run test:production

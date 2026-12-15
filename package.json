@@ -2,13 +2,19 @@
   "name": "@starter/workspace",
   "private": true,
   "type": "module",
+  "scripts": {
+    "dev": "vp run -r --parallel dev:app",
+    "build": "vp run -r build:app",
+    "start": "node apps/server/dist/server.mjs",
+    "test:production": "node scripts/smoke-production.mjs"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "engines": {
-    "node": ">=22.18 <23"
+    "node": ">=26.15 <27"
   },
   "packageManager": "pnpm@12.29.0"
 }

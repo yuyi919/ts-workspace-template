@@ -1,13 +1,18 @@
 # 开发与验证
 
-按 `.node-version` 和根清单使用固定 Node、pnpm，执行以下和 CI 相同的命令：
+使用 `.node-version` 与 `packageManager` 固定环境。只维护一个 pnpm lockfile；CI 不修改源文件、不发布、不部署。
 
-```text
+```sh
 pnpm install --frozen-lockfile
 pnpm exec vp check
 pnpm exec vp test run
-pnpm exec vpx ./apps/smoke/src/main.ts
+pnpm run build
+pnpm run test:production
 ```
 
-新增依赖时先在对应消费方声明；公共版本可进 catalog。锁文件更新后用全新安装复验。
-工作区私有源包不单独打包。新宿主提供自己的 check、测试与制品 smoke，不能用这个 headless 示例冒充 UI 验收。
+- `check` 从根运行 `vp check`，设置、格式及测试收集集中在根 Vite 配置；各包以自己的 `tsconfig.json` 继承 `tsconfig.base.json`。
+- `test` 运行 Vitest 测试，并校验包的配置、依赖方向、循环、公开入口与 Node/共享源码边界。
+- `build` 只运行声明了 `build:app` 的应用。浏览器用 `vp build`；Node 用 `vp pack`，参数写入 Server 的 `vite.config.ts`。没有第二套 tsc emit / tsdown 配置。
+- `test:production` 把两份制品复制到无工作区、无依赖目录的临时位置，用真实 Node 进程验证 HTML、JS/CSS MIME、HTTP 正反例和关闭。
+- `.gitattributes` 在 Windows 检出时也保留文本 LF；不复写 Vite+ 已有的 LF 默认值。LF 文件提交前保持 `pnpm exec vp fmt --check` 通过。
+- 维护工作区流程时先读仓内 [Vite+ Skill](.agents/skills/vite-plus-workflow/SKILL.md)。确认 `vp` 的内置命令与命名任务，以及命令实际运行的包目录。
