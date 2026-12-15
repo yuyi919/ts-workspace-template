@@ -1,0 +1,13 @@
+{
+  "name": "@starter/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:app": "vp dev",
+    "build:app": "vp build"
+  },
+  "dependencies": {
+    "@starter/contract": "workspace:*",
+    "@starter/shared": "workspace:*"
+  }
+}

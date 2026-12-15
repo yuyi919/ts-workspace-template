@@ -1,9 +1,31 @@
-# TS Workspace Starter
+# Full-stack TypeScript Workspace Starter
 
-这是一个最小、可运行的工程底座。它不附带产品实现、UI 框架、发布凭据或部署工作流。
+一个可直接运行的 Web + Node 全栈工作区。浏览器表单真实调用 Node HTTP API；开发走 Vite 代理，生产由 Node 同源提供页面、静态资源和 API。
 
-- `packages/core`：纯 TypeScript，公开入口只导出单一能力。
-- `apps/smoke`：用登记过的 workspace 依赖验证消费方入口。
-- [开发门禁](CONTRIBUTING.md) · [协作规则](AGENTS.md) · [架构](docs/ARCHITECTURE.md)
+| 工作区              | 负责什么                        | 制品                          |
+| ------------------- | ------------------------------- | ----------------------------- |
+| `apps/web`          | 浏览器 UI、HTTP 调用与失败状态  | `vp build` → `dist/`          |
+| `apps/server`       | Node HTTP API 与静态资源服务    | `vp pack` → `dist/server.mjs` |
+| `packages/contract` | 共享路径、类型、运行时 DTO 解码 | 私有源码包，不单独构建        |
+| `packages/shared`   | 与宿主无关的纯函数              | 私有源码包，不单独构建        |
 
-从模板创建项目后，先替换示例 scope 和业务代码、决定许可证，再确认目标宿主和需要交付的制品。
+使用 `.node-version` 固定的 Node 26 和 `package.json` 固定的 pnpm。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+打开 <http://127.0.0.1:5173>，提交一个名字，验证页面显示真实 API 响应。开发服务器端口为 3001。生产验证：
+
+```sh
+pnpm run build
+pnpm run test:production
+pnpm run start
+```
+
+打开 <http://127.0.0.1:3001>。可只部署两份 `dist/` 并保留 `apps/{web,server}/dist/` 的相对位置，由 Node 启动 Server；模板只绑定本机，不含 TLS、认证、数据库、部署或生产运维配置。
+
+从模板创建项目后，同步替换清单包名、内部依赖键、源码 import 和 Server 的 pack 匹配；不要手改 lockfile。用固定 pnpm 执行 `pnpm install --lockfile-only` 后，重跑 [开发门禁](CONTRIBUTING.md)。许可证由新项目维护者决定。
+
+[开发与 CI](CONTRIBUTING.md) · [Agent 约定](AGENTS.md) · [架构与边界](docs/ARCHITECTURE.md)

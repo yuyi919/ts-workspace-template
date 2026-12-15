@@ -1,5 +1,5 @@
 {
-  "name": "@starter/core",
+  "name": "@starter/contract",
   "private": true,
   "type": "module",
   "exports": {
