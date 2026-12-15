@@ -10,6 +10,8 @@ Sources: [Project-local CLI](https://viteplus.dev/guide/local-cli), [Migration r
 
 ## Git hooks and CI
 
+For task graph semantics and an experiment checklist, see [task orchestration](task-orchestration.md).
+
 - Separate the tracked hook script, the generated dispatcher, the local Git hooks path, and the staged rules. `vp hooks status` can distinguish them. Preserve existing hooks and opt-outs; do not silently replace a different hook path, particularly with linked worktrees. If testing staged auto-fixes, use an isolated Git repo with both staged and unstaged edits, then inspect index and worktree. Keep non-mutating CI gates even when local hooks are enabled.
 - Either the pinned Node + package-manager bootstrap with local `vp` or the official setup action can work. Verify runtime selection, exact dependency installation, and the CLI actually invoked after setup. Make sure the repo's frozen install stays authoritative if replacing the bootstrap. Hooks need not run on CI when explicit gates do; check the release docs for a supported opt-out.
 - Dependency-store caching is separate from Vite Task output caching. In the 1.10 documentation, package.json scripts are uncached by default and config-defined tasks are cached by default; verify the active release and settings. Measure before adding caching. For a proposed task cache, run cold/warm, change an input and a relevant env key, delete outputs and check restoration. Include shared source, config, lockfile and relevant public files in the validation workload. Keep tasks that mutate external state uncached; don't add remote caching without deciding data scope and credentials.

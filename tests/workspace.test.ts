@@ -9,7 +9,6 @@ type Manifest = {
   private?: boolean
   dependencies?: Record<string, string>
   exports?: Record<string, string>
-  scripts?: Record<string, string>
 }
 
 type SourceImport = { readonly id: string } | { readonly computed: true }
@@ -85,14 +84,12 @@ function verifyImport(pkg: (typeof packages)[number], file: string, id: string):
   }
 }
 
-test("each workspace owns a tsconfig, and buildable apps own their Vite config", () => {
+test("each workspace owns its TypeScript and Vite build config", () => {
   expect(packages.length).toBeGreaterThanOrEqual(4)
   expect(byName.size).toBe(packages.length)
-  for (const { root, manifest } of packages) {
+  for (const { root } of packages) {
     expect(existsSync(resolve(root, "tsconfig.json")), root).toBe(true)
-    if (manifest.scripts?.["build:unit"]) {
-      expect(existsSync(resolve(root, "vite.config.ts")), root).toBe(true)
-    }
+    expect(existsSync(resolve(root, "vite.config.ts")), root).toBe(true)
   }
 })
 
