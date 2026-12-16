@@ -1,12 +1,24 @@
 # 工程协作约定
 
-先读 [README](README.md)、[CONTRIBUTING](CONTRIBUTING.md)、[架构](docs/ARCHITECTURE.md) 与相关 ADR。改 Vite+、构建或 CI 前必须读 [仓内 Vite+ Skill](.agents/skills/vite-plus-workflow/SKILL.md)。仓库固定 Node、pnpm 与锁文件；下方是 Vite+ 自动生成的通用说明。本项目以 `pnpm install --frozen-lockfile` 和项目本地 `pnpm exec vp` 为准。
+这是 Node 26 / pnpm 12 的 TypeScript 全栈工作区。版本以 `.node-version` 和 `package.json` 为准。使用 `pnpm install --frozen-lockfile` 和项目本地 `pnpm exec vp`；下方 Vite+ 通用说明不覆盖本仓约定。
 
-- 所有 workspace 都有自己的 `tsconfig.json` 并继承根基础配置。区分浏览器、Node 与宿主无关源码；不要把 Node/DOM 全局顺手加进共享包。
-- 跨包只用显式 `workspace:*` 和公开导出，禁止相对跨包、深导入和循环；`apps` 可以消费 `packages`，不能反向依赖。HTTP 契约放 `packages/contract`，宿主无关纯工具放 `packages/shared`，I/O 由宿主入口持有。
-- 应用区分 Web 的 `vp build` 与 Node 的 `vp pack`。共享包统一用自身 `vite.config.ts` 的 `pack` 与 `vp pack`，默认 `unbundle: true`。由 `exports.enabled: true` 生成导出；不要手填产物路径或为未公开的内部模块开出口。改制品必须从产物本身验证。
-- 先写可重现的失败测试；架构改动说明候选、验证、未验证项与回滚条件。只在出现真实边界时增包。
-- 示例只用本机和合成数据。未经授权不推送现有项目主分支、不部署、不发布，不写入凭据或真实用户数据。
+## 按任务阅读
+
+| 改动 | 先读 |
+| --- | --- |
+| 起步、端口、模板改名 | [README](README.md) |
+| 构建、测试、隔离产物验证 | [CONTRIBUTING](CONTRIBUTING.md) |
+| 跨包边界、增包、共享包导出 | [架构](docs/ARCHITECTURE.md) 和 [ADR 0002](docs/adr/0002-packed-shared-packages.md) |
+| Vite+、锁文件、任务编排、CI | [Vite+ Skill](.agents/skills/vite-plus-workflow/SKILL.md) 和 [任务图](docs/TASKS.md) |
+| 记录架构取舍 | [讨论记录](docs/discussions/README.md) 和相关 ADR |
+
+## 静态约定
+
+- 每个工作区保留独立 `tsconfig.json`，按宿主区分 Node、DOM 与纯源码。跨包只用声明过的 `workspace:*` 和公开入口；不深导入、不跨包相对导入、不成环。HTTP 契约归 `packages/contract`，纯工具归 `packages/shared`，I/O 由应用持有。
+- Web 用 `vp build`，Node 应用用 `vp pack`；共享包统一用自身配置的 `pack`，默认 `unbundle: true`。用 `exports.enabled` 生成出口，只在 `pack.entry` 维护公开入口，不手改产物路径。
+- 从干净检出或变更构建、入口时，交接前运行 `pnpm run verify`。单独改包出口可先跑 `pnpm run build:packages`，核对并提交预期的生成清单差异。修复先写可复现的失败用例；构建变更用隔离的实际产物验收。
+- 多 Agent 使用独立 worktree，不碰别人未提交的修改；不在本文件记动态任务或进度。只使用合成数据，不写凭据；未经授权不推送主分支、不部署、不发布。
+- 交接说明改动、实际运行的验证及结果、未验证项。架构改动附候选、实证和回滚条件。
 
 <!--VITE PLUS START-->
 
