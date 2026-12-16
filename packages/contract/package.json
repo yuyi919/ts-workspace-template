@@ -1,8 +1,17 @@
 {
   "name": "@starter/contract",
+  "version": "0.0.0",
   "private": true,
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./dist/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build:unit": "vp pack",
+    "watch:workspace": "vp pack --watch --no-clean"
   }
 }

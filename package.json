@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vp run -r --parallel dev:app",
-    "build": "vp run -r build:app",
+    "dev": "vp run dev:stack",
+    "build": "vp run -r build:unit",
     "start": "node apps/server/dist/server.mjs",
-    "test:production": "node scripts/smoke-production.mjs"
+    "test:production": "node scripts/smoke-production.mjs",
+    "build:packages": "vp run --filter \"./packages/*\" build:unit",
+    "test:packages": "node scripts/smoke-packages.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",

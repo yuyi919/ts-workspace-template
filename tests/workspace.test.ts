@@ -90,7 +90,7 @@ test("each workspace owns a tsconfig, and buildable apps own their Vite config",
   expect(byName.size).toBe(packages.length)
   for (const { root, manifest } of packages) {
     expect(existsSync(resolve(root, "tsconfig.json")), root).toBe(true)
-    if (manifest.scripts?.["build:app"]) {
+    if (manifest.scripts?.["build:unit"]) {
       expect(existsSync(resolve(root, "vite.config.ts")), root).toBe(true)
     }
   }

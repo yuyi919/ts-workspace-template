@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev:app": "vpx --watch ./src/server.ts",
-    "build:app": "vp pack"
+    "build:unit": "vp pack",
+    "watch:workspace": "vpx --watch ./src/server.ts"
   },
   "dependencies": {
     "@starter/contract": "workspace:*",
