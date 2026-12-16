@@ -3,7 +3,14 @@ import { dirname, resolve } from "node:path"
 import { expect, test } from "vite-plus/test"
 
 const ROOT = resolve(import.meta.dirname, "..")
-const DOC_FILES = ["AGENTS.md", "README.md", "CONTRIBUTING.md", "docs/ARCHITECTURE.md"]
+const DOC_FILES = [
+  "AGENTS.md",
+  "README.md",
+  "CONTRIBUTING.md",
+  "docs/ARCHITECTURE.md",
+  "docs/REVIEW.md",
+  ".agents/skills/backlog-workflow/SKILL.md",
+]
 
 test("multi-harness entry files forward cleanly to AGENTS.md", () => {
   for (const name of ["CLAUDE.md", "GEMINI.md"]) {
@@ -64,4 +71,25 @@ test("AGENTS.md stays lean and free of dynamic task/status clutter", () => {
     intro + "\n" + footer,
     "Keep dynamic task checklists out of the project-owned AGENTS.md content",
   ).not.toMatch(/^\s*[-+*] \[[ xX]\] /m)
+})
+
+test("Backlog CLI guidance stays pinned and initialized without external side effects", () => {
+  const text = readFileSync(resolve(ROOT, "AGENTS.md"), "utf8")
+  expect(text.match(/^<!-- BACKLOG.MD GUIDELINES (?:START|END) -->$/gm)).toEqual([
+    "<!-- BACKLOG.MD GUIDELINES START -->",
+    "<!-- BACKLOG.MD GUIDELINES END -->",
+  ])
+  const version = text.match(/<!-- backlog.md-instructions-version: ([^ ]+) -->/)?.[1]
+  expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+  expect(text).toContain(`pnpm --silent dlx backlog.md@${version}`)
+  const config = readFileSync(resolve(ROOT, "backlog/config.yml"), "utf8")
+  for (const name of [
+    "remote_operations",
+    "auto_commit",
+    "auto_open_browser",
+    "bypass_git_hooks",
+  ]) {
+    expect(config).toMatch(new RegExp(`^${name}: false$`, "m"))
+  }
+  expect(config).toMatch(/^browser_hostname: "127\.0\.0\.1"$/m)
 })
