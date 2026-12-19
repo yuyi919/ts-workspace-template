@@ -2,6 +2,8 @@
 
 这是 Node 26 / pnpm 12 的 TypeScript 全栈工作区。版本以 `.node-version` 和 `package.json` 为准。使用 `pnpm install --frozen-lockfile` 和项目本地 `pnpm exec vp`；下方 Vite+ 通用说明不覆盖本仓约定。
 
+即使没有编号，规划、修复或交接前也先按[任务工作流](.agents/skills/backlog-workflow/SKILL.md)查重。有编号先查看，复用匹配任务，开工后先记录实施与验证计划。问答和只读评审不改任务。所有 Backlog 写入均用 CLI，禁止手改生成文件。交付前回读 `backlog task view TASK-N --plain`，核对生成文件的差异，报告实际编号、状态、验证结果与未完成项。CLI 失败时说明未同步项，未完成的任务保持开放。
+
 ## 按任务阅读
 
 | 改动 | 先读 |

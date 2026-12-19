@@ -29,4 +29,11 @@ pnpm run start
 
 从模板创建项目后，同步替换清单包名、内部依赖键、源码 import 和 Server 的 pack 匹配；不要手改 lockfile。用固定 pnpm 执行 `pnpm install --lockfile-only` 后，重跑 [开发门禁](CONTRIBUTING.md)。许可证由新项目维护者决定。
 
+模板已包含 [Backlog.md 工作流](.agents/skills/backlog-workflow/SKILL.md) 和空看板。创建项目后，在仓库根用实际项目名替换下方的 `My Project`，无需重新初始化。
+
+```sh
+pnpm --silent dlx backlog.md@1.57.4 config set projectName "My Project"
+pnpm --silent dlx backlog.md@1.57.4 config get projectName
+```
+
 [开发与 CI](CONTRIBUTING.md) · [任务编排](docs/TASKS.md) · [Agent 约定](AGENTS.md) · [架构与边界](docs/ARCHITECTURE.md)
