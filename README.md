@@ -36,4 +36,4 @@ pnpm --silent dlx backlog.md@1.57.4 config set projectName "My Project"
 pnpm --silent dlx backlog.md@1.57.4 config get projectName
 ```
 
-[开发与 CI](CONTRIBUTING.md) · [Agent 约定](AGENTS.md) · [架构与边界](docs/ARCHITECTURE.md)
+[开发与 CI](CONTRIBUTING.md) · [任务编排](docs/TASKS.md) · [Agent 约定](AGENTS.md) · [架构与边界](docs/ARCHITECTURE.md)

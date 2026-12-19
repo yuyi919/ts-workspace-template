@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:unit": "vp build",
     "watch:workspace": "vp dev"
   },
   "dependencies": {

@@ -4,11 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "vp run dev:stack",
-    "build": "vp run -r build:unit",
+    "build": "vp run build:workspace",
     "start": "node apps/server/dist/server.mjs",
     "test:production": "node scripts/smoke-production.mjs",
     "build:packages": "vp run --filter \"./packages/*\" build:unit",
-    "test:packages": "node scripts/smoke-packages.mjs"
+    "test:packages": "node scripts/smoke-packages.mjs",
+    "verify": "vp run verify:workspace"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -22,6 +22,10 @@ Read repository instructions, manifests, lockfile, runtime pins, workspace confi
 - `vp check` is a static gate, not a test run. Verify formatting, lint rules and semantic types independently if needed. Current Vite+ uses both `lint.options.typeAware` and `typeCheck` for this type-check path. Use `--fix` only when changing files is intended. For tests, verify discovery and run a non-watch command in CI; use a browser runner when the contract actually depends on browser behavior.
 - Use `vpx ./path/to/script.ts` for local TS entry points if supported. A package-name invocation is not the same as a file invocation; do not rely on implicit downloads. Keep install and lockfile changes explicit.
 
+## Workspace task graphs
+
+For Turbo-style orchestration, direct targets, dependency selectors, long-running tasks, or cache validation, read [task orchestration](references/task-orchestration.md). Confirm the resolved plan and exercise at least one clean targeted run and one affected-dependency change before adding any cache or narrowing CI.
+
 ## Prove the result
 
 In a clean checkout, run the frozen/immutable install, intended static gates and tests, and the actual app/package build scripts. For discovery compare the file list against the expected suites (e.g. `vp test list --filesOnly`, where available). For task selection use `vp run --dry-run`, where supported, and check cwd and dependencies. Smoke-test what ships, including custom artifacts or public exports that compilation alone doesn't verify. Label CI observations separately from local reproductions and say what you didn't run.

@@ -4,14 +4,11 @@
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm run build
-pnpm exec vp check
-pnpm exec vp test run
-pnpm run test:packages
-pnpm run test:production
+pnpm run verify
 ```
 
-- `check` 从根运行 `vp check`，设置、格式及测试收集集中在根 Vite 配置；各包以自己的 `tsconfig.json` 继承 `tsconfig.base.json`。
+- `verify` 在本地和 CI 走[同一任务图](docs/TASKS.md)，不发布也不部署。
+- 静态检查从根运行 `vp check`，设置、格式及测试收集集中在根 Vite 配置；各包以自己的 `tsconfig.json` 继承 `tsconfig.base.json`。
 - `test` 运行 Vitest 测试，并校验包的配置、依赖方向、循环、公开入口与 Node/共享源码边界。
 - `build` 通过 `vp run -r build:unit` 按工作区依赖先构建共享包，再构建应用。浏览器用 `vp build`、Node 应用用 `vp pack`；共享包统一使用自身 Vite 配置中的 `pack`，默认 `unbundle: true` 并生成声明。
 - `exports.enabled: true` 由 pack 更新清单；增删公开入口只改 `pack.entry`，重新 pack 后提交机器生成的清单差异。局部更新用 `pnpm run build:packages`。CI 复跑并检查清单无漂移，不手填产物路径。
