@@ -29,7 +29,9 @@ test("a fresh checkout includes both documented project skills and their source 
     })
     expect(existsSync(resolve(ROOT, dir, "LICENSE"))).toBe(true)
   }
-  expect(existsSync(resolve(ROOT, ".agents/skills/backlog-workflow/scripts/inspect.mjs"))).toBe(true)
+  expect(existsSync(resolve(ROOT, ".agents/skills/backlog-workflow/scripts/inspect.mjs"))).toBe(
+    true,
+  )
 })
 
 test("multi-harness entry files forward cleanly to AGENTS.md", () => {
