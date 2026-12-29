@@ -10,7 +10,7 @@ const Filter = Schema.Literals(filters)
 const Msg = UiSchema.TaggedEnum({
   Draft: { value: Schema.String },
   Filter: { value: Filter },
-  Edit: { id: Schema.String, title: Schema.String },
+  Edit: { id: Schema.String },
   Cancel: {},
   Save: {},
   Run: { action: Action },
@@ -24,6 +24,10 @@ const model = Schema.Struct({
   error: Schema.String,
   busy: Schema.Boolean,
 })
+const rowLocked = (m: typeof model.Type, waiting: boolean) => m.busy || m.editId !== null || waiting
+const saveLocked = (m: typeof model.Type, waiting: boolean) =>
+  m.busy || (m.editId !== null && waiting) || !normalizeLabel(m.draft)
+
 const submit = (action: typeof Action.Type) =>
   Write.make({ action }).pipe(
     Command.match({
@@ -42,19 +46,28 @@ export const Board = Html.component({
   update: {
     Draft: ($, { value }) => $.evolve({ draft: value }),
     Filter: ($, { value }) => $.evolve({ filter: value }),
-    Edit: ($, { id, title }) => $.evolve({ editId: id, draft: title, error: "" }),
+    Edit: ($, { id }) => {
+      const rows = $.queries.rows
+      if (rowLocked($.model, rows.waiting) || $.model.draft || !AsyncResult.isSuccess(rows))
+        return $.model
+      const row = rows.value.find((item) => item.id === id)
+      return row ? $.evolve({ editId: id, draft: row.title, error: "" }) : $.model
+    },
     Cancel: ($) => $.evolve({ editId: null, draft: "", error: "" }),
     Save: ($) => {
+      if (saveLocked($.model, $.queries.rows.waiting)) return $.model
       const title = normalizeLabel($.model.draft)
-      if ($.model.busy || !title) return $.model
       const action =
         $.model.editId === null
           ? Action.Add({ title })
           : Action.Rename({ id: $.model.editId, title })
       return $.evolve({ busy: true, error: "" }).run(submit(action))
     },
-    Run: ($, { action }) =>
-      $.model.busy ? $.model : $.evolve({ busy: true, error: "" }).run(submit(action)),
+    Run: ($, { action }) => {
+      if ($.model.busy || $.queries.rows.waiting) return $.model
+      if (action._tag !== "Refresh" && $.model.editId !== null) return $.model
+      return $.evolve({ busy: true, error: "" }).run(submit(action))
+    },
     Saved: ($, { action }) => {
       if (action._tag === "Add" || action._tag === "Rename")
         return $.evolve({
@@ -75,12 +88,13 @@ export const Board = Html.component({
       (row) => m.filter === "All" || row.completed === (m.filter === "Completed"),
     )
     const editing = m.editId !== null
-    const locked = m.busy || editing
+    const locked = rowLocked(m, result.waiting)
+    const refreshing = m.busy || result.waiting
     const refresh = Msg.Run({ action: Action.Refresh() })
     return h.main(
       h.header(
         h.div.class("brand").children(h.span.class("mark").children(""), "Daymark"),
-        h.button.class("refresh").disabled(m.busy).on("click", refresh).children("↻ Refresh"),
+        h.button.class("refresh").disabled(refreshing).on("click", refresh).children("↻ Refresh"),
       ),
       h.section.class("hero").children(
         h.p.class("date").children(h.props.date),
@@ -115,7 +129,7 @@ export const Board = Html.component({
         h.button
           .class("primary")
           .attr("type", "submit")
-          .disabled(m.busy || !normalizeLabel(m.draft))
+          .disabled(saveLocked(m, result.waiting))
           .children(editing ? "Save" : "+ Add task"),
       ),
       m.error ? h.p.attr("role", "alert").children(m.error) : null,
@@ -136,7 +150,7 @@ export const Board = Html.component({
               .class("empty")
               .children(
                 "Could not load tasks. ",
-                h.button.on("click", refresh).children("Try again"),
+                h.button.disabled(refreshing).on("click", refresh).children("Try again"),
               ),
           onSuccess: () =>
             visible.length === 0
@@ -170,7 +184,7 @@ export const Board = Html.component({
                           .class("icon edit")
                           .attrs({ "aria-label": "Edit " + row.title, title: "Edit" })
                           .disabled(locked || !!m.draft)
-                          .on("click", Msg.Edit({ id: row.id, title: row.title }))
+                          .on("click", Msg.Edit({ id: row.id }))
                           .children(""),
                         h.button
                           .class("icon delete")

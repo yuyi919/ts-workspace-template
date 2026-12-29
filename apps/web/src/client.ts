@@ -27,9 +27,9 @@ export class Write extends Command.Service<Write>()("todos/write", {
   invalidates: () => [tag],
 }) {}
 
-export function apiLayer(origin: string) {
+export function apiLayer(origin: string, fetch = globalThis.fetch) {
   const client: RouterContractClient<typeof contract> = createORPCClient(
-    new RPCLink({ origin, url: rpcPath }),
+    new RPCLink({ origin, url: rpcPath, fetch }),
   )
   const api = createEffectClient(client)
   function run(action: typeof Action.Type) {

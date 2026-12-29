@@ -1,0 +1,116 @@
+import { Deferred, Effect, type Scope } from "effect"
+import { Component } from "effect/ui"
+import { Locator, TestHost } from "effect/ui/testing"
+import { expect, test } from "vite-plus/test"
+import { Board } from "../src/board.ts"
+import { apiLayer, List } from "../src/client.ts"
+
+const row = { id: "1", title: "Plan", completed: false }
+const output = (json: unknown) => Response.json({ json })
+const edit = Locator.attr("aria-label", "Edit Plan")
+const remove = Locator.attr("aria-label", "Delete Plan")
+const toggle = Locator.attr("class", "toggle")
+const refresh = Locator.attr("class", "refresh")
+const primary = Locator.attr("class", "primary")
+
+function run<E>(program: Effect.Effect<void, E, TestHost.TestHost | Scope.Scope>) {
+  return Effect.runPromise(program.pipe(Effect.scoped, Effect.provide(TestHost.layer())))
+}
+
+// Keep the real RPCLink and Query/Command lifecycle. Only the HTTP replies are controlled.
+function mount(...replies: Array<Response | Promise<Response> | Error>) {
+  return Effect.gen(function* () {
+    const calls: string[] = []
+    const layer = apiLayer("http://localhost", async (url) => {
+      const endpoint = new Request(url).url
+      calls.push(endpoint.slice(endpoint.lastIndexOf("/") + 1))
+      const reply = replies.shift()
+      if (!reply) throw new Error("Unexpected RPC")
+      if (reply instanceof Error) throw reply
+      return reply
+    })
+    const root = yield* TestHost.mount(Board.pipe(Component.provide(layer)), { date: "Today" })
+    yield* TestHost.settle
+    const fire = (target: Locator.Locator, event = "click", payload = {}) => {
+      Locator.fire(root.get(target), event, payload)
+      return TestHost.settle
+    }
+    const disabled = (target: Locator.Locator) => {
+      const button = root.get(target)
+      return (
+        button._tag === "Element" &&
+        (button.attrs.disabled !== undefined || !!button.props.disabled)
+      )
+    }
+    const input = (value: string) => fire(Locator.tag("input"), "input", { value })
+    const save = () => fire(Locator.tag("form"), "submit")
+    return { root, calls, fire, disabled, input, save }
+  })
+}
+
+test("a pending read after rename blocks stale row actions until new data arrives", () =>
+  run(
+    Effect.gen(function* () {
+      const next = { ...row, title: "Updated" }
+      const read = yield* Deferred.make<Response>()
+      const { root, calls, fire, disabled, input, save } = yield* mount(
+        output([row]),
+        output(next),
+        Effect.runPromise(Deferred.await(read)),
+      )
+      yield* fire(edit)
+      yield* input(next.title)
+      yield* save()
+      expect(root.entry(List, {})?.view.waiting).toBe(true)
+      for (const button of [edit, toggle, remove]) {
+        expect(disabled(button)).toBe(true)
+        // Dispatch directly as well, bypassing the browser's disabled attribute.
+        yield* fire(button)
+      }
+      expect(root.model()).toMatchObject({ editId: null, draft: "" })
+      expect(calls).toEqual(["list", "rename", "list"])
+      yield* Deferred.succeed(read, output([next]))
+      yield* TestHost.settle
+      const updated = Locator.attr("aria-label", "Edit Updated")
+      expect(disabled(updated)).toBe(false)
+      yield* fire(updated)
+      expect(root.model()?.draft).toBe(next.title)
+    }),
+  ))
+
+test("refresh pauses an edit even for keyboard submits and resumes without losing the draft", () =>
+  run(
+    Effect.gen(function* () {
+      const read = yield* Deferred.make<Response>()
+      const { root, calls, fire, disabled, input, save } = yield* mount(
+        output([row]),
+        Effect.runPromise(Deferred.await(read)),
+      )
+      yield* fire(edit)
+      yield* input("In progress")
+      yield* fire(refresh)
+      expect(disabled(primary)).toBe(true)
+      yield* save()
+      expect(calls).toEqual(["list", "list"])
+      yield* Deferred.succeed(read, output([row]))
+      yield* TestHost.settle
+      expect(disabled(primary)).toBe(false)
+      expect(root.model()).toMatchObject({ editId: row.id, draft: "In progress" })
+    }),
+  ))
+
+test("retrying a failed read after a successful write never repeats the write", () =>
+  run(
+    Effect.gen(function* () {
+      const { root, calls, fire } = yield* mount(
+        output([row]),
+        output(row),
+        output([{ ...row, completed: 1 }]),
+        output([]),
+      )
+      yield* fire(remove)
+      yield* fire(Locator.text("Try again"))
+      expect(calls).toEqual(["list", "remove", "list", "list"])
+      expect(root.text()).toContain("No tasks yet")
+    }),
+  ))
