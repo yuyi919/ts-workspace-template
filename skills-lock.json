@@ -1,0 +1,13 @@
+{
+  "skills": {
+    "backlog-workflow": {
+      "commit": "b84a3f77be42115bcaa90e58144105a09eb5ec85",
+      "computedHash": "57b5b840f144cc25913b904470354fdf1253aa3428283e0a5401623d26287e61",
+      "installMode": "copy",
+      "skillPath": "skills/backlog-workflow/SKILL.md",
+      "source": "yuyi919/workflow-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
