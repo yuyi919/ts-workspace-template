@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "backlog-workflow": {
+      "commit": "b84a3f77be42115bcaa90e58144105a09eb5ec85",
+      "computedHash": "57b5b840f144cc25913b904470354fdf1253aa3428283e0a5401623d26287e61",
+      "installMode": "copy",
+      "skillPath": "skills/backlog-workflow/SKILL.md",
+      "source": "yuyi919/workflow-skills",
+      "sourceType": "github"
+    },
+    "vite-plus-workflow": {
+      "commit": "b84a3f77be42115bcaa90e58144105a09eb5ec85",
+      "computedHash": "6b0c495b39e99f5552276a7976ba24cda8bde892d563531529238db2db030571",
+      "installMode": "copy",
+      "skillPath": "skills/vite-plus-workflow/SKILL.md",
+      "source": "yuyi919/workflow-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

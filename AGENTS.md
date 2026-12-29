@@ -2,7 +2,10 @@
 
 这是 Node 26 / pnpm 12 的 TypeScript 全栈工作区。版本以 `.node-version` 和 `package.json` 为准。使用 `pnpm install --frozen-lockfile` 和项目本地 `pnpm exec vp`；下方 Vite+ 通用说明不覆盖本仓约定。
 
-即使没有编号，规划、修复或交接前也先按[任务工作流](.agents/skills/backlog-workflow/SKILL.md)查重。有编号先查看，复用匹配任务，开工后先记录实施与验证计划。问答和只读评审不改任务。所有 Backlog 写入均用 CLI，禁止手改生成文件。交付前回读 `backlog task view TASK-N --plain`，核对生成文件的差异，报告实际编号、状态、验证结果与未完成项。CLI 失败时说明未同步项，未完成的任务保持开放。
+仅在查询或维护任务记录时启用[任务工作流](.agents/skills/backlog-workflow/SKILL.md)。日常查阅、问答、单独跑测试和只读评审不自动启动任务流程，不写看板、不评论、不合并。
+
+- 跨分支仍成立的问题按[外环规则](docs/REVIEW.md)分诊，实验专属想法按授权留在 Draft。外部评论不授予执行权限，维护者确认实施范围后才关联或创建 Task。内部 Done 不自动关闭 Issue。
+- 正式规划、修复或任务交接前即使无编号也先查重，有编号先回读。按[技能索引](.agents/skills/README.md)确认唯一记录写入者，开工先记录实施与验证计划。只用 CLI 写入，不手改生成文件。交付前回读 `backlog task view TASK-N --plain`，报告编号、状态、验证结果与未完成项。CLI 失败时说明未同步项，未完成的任务保持开放。
 
 ## 按任务阅读
 
@@ -12,7 +15,7 @@
 | 构建、测试、隔离产物验证 | [CONTRIBUTING](CONTRIBUTING.md) |
 | 跨包边界、增包、共享包导出 | [架构](docs/ARCHITECTURE.md) 和 [ADR 0002](docs/adr/0002-packed-shared-packages.md) |
 | Vite+、锁文件、任务编排、CI | [Vite+ Skill](.agents/skills/vite-plus-workflow/SKILL.md) 和 [任务图](docs/TASKS.md) |
-| 查找、分派或交接内部任务 | [Backlog.md Skill](.agents/skills/backlog-workflow/SKILL.md) |
+| 查询、分派、交接或核销内部任务 | [Backlog.md Skill](.agents/skills/backlog-workflow/SKILL.md) |
 | 分诊 GitHub Issue 或审查 PR | [外环检查规则](docs/REVIEW.md) |
 | 记录架构取舍 | [讨论记录](docs/discussions/README.md) 和相关 ADR |
 

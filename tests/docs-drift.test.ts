@@ -9,8 +9,30 @@ const DOC_FILES = [
   "CONTRIBUTING.md",
   "docs/ARCHITECTURE.md",
   "docs/REVIEW.md",
+  ".agents/skills/README.md",
   ".agents/skills/backlog-workflow/SKILL.md",
+  ".agents/skills/vite-plus-workflow/SKILL.md",
 ]
+
+test("a fresh checkout includes both documented project skills and their source records", () => {
+  const lock = JSON.parse(readFileSync(resolve(ROOT, "skills-lock.json"), "utf8")) as {
+    skills: Record<string, unknown>
+  }
+  const guide = readFileSync(resolve(ROOT, "AGENTS.md"), "utf8")
+  for (const name of ["backlog-workflow", "vite-plus-workflow"]) {
+    const dir = `.agents/skills/${name}`
+    expect(guide).toContain(`(${dir}/SKILL.md)`)
+    expect(lock.skills[name]).toMatchObject({
+      source: "yuyi919/workflow-skills",
+      skillPath: `skills/${name}/SKILL.md`,
+      installMode: "copy",
+    })
+    expect(existsSync(resolve(ROOT, dir, "LICENSE"))).toBe(true)
+  }
+  expect(existsSync(resolve(ROOT, ".agents/skills/backlog-workflow/scripts/inspect.mjs"))).toBe(
+    true,
+  )
+})
 
 test("multi-harness entry files forward cleanly to AGENTS.md", () => {
   for (const name of ["CLAUDE.md", "GEMINI.md"]) {
