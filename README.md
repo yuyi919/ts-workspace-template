@@ -42,11 +42,10 @@ pnpm --silent dlx backlog.md@1.57.4 config get projectName
 
 ## 可选的 Agent 技能
 
-从 [workflow-skills](https://github.com/yuyi919/workflow-skills) 安装到 Codex 用户目录，跨项目复用。应用构建和运行不依赖这些技能。
+模板的 [Backlog 与 Vite+ 技能](.agents/skills/README.md) 随仓库提供。维护者若需让团队共用 Effect 和 oRPC 指引，先确认同名目录没有本地定制，再按需选择下列技能并提交副本与项目锁。构建和运行无需安装它们。
 
 ```sh
-npx skills add yuyi919/workflow-skills -g -a codex --skill effect-ts orpc orpc-contract -y
-npx skills update
+npx skills add yuyi919/workflow-skills -p -a codex --skill effect-ts orpc orpc-contract --copy --no-gitignore -y
 ```
 
 UI 的组件、查询和命令用法可参考 [Effect 官方示例](https://github.com/Effect-TS/effect/tree/effect%404.2.1/ai-docs/src/90_ui) 和 [ADR 0003](docs/adr/0003-effect-ui-orpc.md)。
