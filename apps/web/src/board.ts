@@ -12,32 +12,39 @@ const failureMessages = {
   INVALID_RESPONSE: "Unexpected response. Refresh to check your tasks before trying again.",
   UNCONFIRMED: "Could not confirm the change. Refresh to check your tasks before trying again.",
 }
+const Editor = UiSchema.TaggedEnum({
+  New: {},
+  Editing: { id: Schema.String },
+  Deleted: {},
+})
 const Msg = UiSchema.TaggedEnum({
   Draft: { value: Schema.String },
   Filter: { value: Filter },
   Edit: { id: Schema.String },
   Cancel: {},
-  Save: {},
+  Reconcile: {},
+  Save: { asNew: Schema.Boolean },
   Run: { action: Action },
   Saved: { action: Action },
-  Failed: { error: WriteFailure },
+  Failed: { action: Action, error: WriteFailure },
 })
 const model = Schema.Struct({
   draft: Schema.String,
-  editId: Schema.NullOr(Schema.String),
+  editor: Editor,
   filter: Filter,
   error: Schema.String,
   busy: Schema.Boolean,
 })
-const rowLocked = (m: typeof model.Type, waiting: boolean) => m.busy || m.editId !== null || waiting
+const rowLocked = (m: typeof model.Type, waiting: boolean) =>
+  m.busy || m.editor._tag !== "New" || waiting
 const saveLocked = (m: typeof model.Type, waiting: boolean) =>
-  m.busy || (m.editId !== null && waiting) || !normalizeLabel(m.draft)
+  m.busy || (m.editor._tag === "Editing" && waiting) || !normalizeLabel(m.draft)
 
 const submit = (action: typeof Action.Type) =>
   Write.make({ action }).pipe(
     Command.match({
       onSuccess: () => Msg.Saved({ action }),
-      onFailure: (error) => Msg.Failed({ error }),
+      onFailure: (error) => Msg.Failed({ action, error }),
     }),
   )
 export const Board = Html.component({
@@ -45,9 +52,9 @@ export const Board = Html.component({
   props: Schema.Struct({ date: Schema.String }),
   model,
   message: Msg,
-  queries: { rows: { query: List, args: () => ({}) } },
+  queries: { rows: { query: List, args: () => ({}), onChange: () => Msg.Reconcile() } },
 }).make({
-  init: () => ({ draft: "", editId: null, filter: "All", error: "", busy: false }),
+  init: () => ({ draft: "", editor: Editor.New(), filter: "All", error: "", busy: false }),
   update: {
     Draft: ($, { value }) => $.evolve({ draft: value }),
     Filter: ($, { value }) => $.evolve({ filter: value }),
@@ -56,21 +63,32 @@ export const Board = Html.component({
       if (rowLocked($.model, rows.waiting) || $.model.draft || !AsyncResult.isSuccess(rows))
         return $.model
       const row = rows.value.find((item) => item.id === id)
-      return row ? $.evolve({ editId: id, draft: row.title, error: "" }) : $.model
+      return row
+        ? $.evolve({ editor: Editor.Editing({ id }), draft: row.title, error: "" })
+        : $.model
     },
-    Cancel: ($) => $.evolve({ editId: null, draft: "", error: "" }),
-    Save: ($) => {
-      if (saveLocked($.model, $.queries.rows.waiting)) return $.model
+    Cancel: ($) => $.evolve({ editor: Editor.New(), draft: "", error: "" }),
+    Reconcile: ($) => {
+      const { editor } = $.model
+      const rows = $.queries.rows
+      if (editor._tag !== "Editing" || rows.waiting || !AsyncResult.isSuccess(rows)) return $.model
+      return rows.value.some((row) => row.id === editor.id)
+        ? $.model
+        : $.evolve({ editor: Editor.Deleted(), error: "" })
+    },
+    Save: ($, { asNew }) => {
+      const { editor } = $.model
+      // A pending or repeated form submit must never turn a rename into a create.
+      if (asNew !== (editor._tag === "Deleted") || saveLocked($.model, $.queries.rows.waiting))
+        return $.model
       const title = normalizeLabel($.model.draft)
       const action =
-        $.model.editId === null
-          ? Action.Add({ title })
-          : Action.Rename({ id: $.model.editId, title })
+        editor._tag === "Editing" ? Action.Rename({ id: editor.id, title }) : Action.Add({ title })
       return $.evolve({ busy: true, error: "" }).run(submit(action))
     },
     Run: ($, { action }) => {
       if ($.model.busy || $.queries.rows.waiting) return $.model
-      if (action._tag !== "Refresh" && $.model.editId !== null) return $.model
+      if (action._tag !== "Refresh" && $.model.editor._tag !== "New") return $.model
       return $.evolve({ busy: true, error: "" }).run(submit(action))
     },
     Saved: ($, { action }) => {
@@ -78,12 +96,22 @@ export const Board = Html.component({
         return $.evolve({
           busy: false,
           draft: "",
-          editId: null,
+          editor: Editor.New(),
           filter: action._tag === "Add" ? "All" : $.model.filter,
         })
       return $.evolve({ busy: false })
     },
-    Failed: ($, { error }) => $.evolve({ busy: false, error: failureMessages[error] }),
+    Failed: ($, { action, error }) => {
+      const { editor } = $.model
+      if (
+        error === "NOT_FOUND" &&
+        action._tag === "Rename" &&
+        editor._tag === "Editing" &&
+        action.id === editor.id
+      )
+        return $.evolve({ busy: false, editor: Editor.Deleted(), error: "" })
+      return $.evolve({ busy: false, error: failureMessages[error] })
+    },
   },
   view: (h, m) => {
     const result = h.queries.rows
@@ -92,7 +120,11 @@ export const Board = Html.component({
     const visible = rows.filter(
       (row) => m.filter === "All" || row.completed === (m.filter === "Completed"),
     )
-    const editing = m.editId !== null
+    const editing = m.editor._tag === "Editing"
+    const deleted = m.editor._tag === "Deleted"
+    const alert =
+      m.error ||
+      (deleted ? "This task no longer exists. Add your draft as a new task or discard it." : "")
     const locked = rowLocked(m, result.waiting)
     const refreshing = m.busy || result.waiting
     const refresh = Msg.Run({ action: Action.Refresh() })
@@ -113,7 +145,7 @@ export const Board = Html.component({
           h.span(`${count} of ${rows.length} done`),
         ),
       ),
-      h.form.on("submit", Msg.Save()).children(
+      h.form.on("submit", Msg.Save({ asNew: false })).children(
         h.input
           .attrs({
             "aria-label": editing ? "Edit task" : "New task",
@@ -124,20 +156,27 @@ export const Board = Html.component({
           .disabled(m.busy)
           .value(m.draft)
           .on("input", ({ value }) => Msg.Draft({ value })),
-        editing
+        editing || deleted
           ? h.button
               .attr("type", "button")
               .disabled(m.busy)
               .on("click", Msg.Cancel())
-              .children("Cancel")
+              .children(deleted ? "Discard" : "Cancel")
           : null,
-        h.button
-          .class("primary")
-          .attr("type", "submit")
-          .disabled(saveLocked(m, result.waiting))
-          .children(editing ? "Save" : "+ Add task"),
+        deleted
+          ? h.button
+              .class("primary")
+              .attr("type", "button")
+              .disabled(saveLocked(m, result.waiting))
+              .on("click", Msg.Save({ asNew: true }))
+              .children("Add as new")
+          : h.button
+              .class("primary")
+              .attr("type", "submit")
+              .disabled(saveLocked(m, result.waiting))
+              .children(editing ? "Save" : "+ Add task"),
       ),
-      m.error ? h.p.attr("role", "alert").children(m.error) : null,
+      alert ? h.p.attr("role", "alert").children(alert) : null,
       h.section.class("panel").children(
         h.nav.attr("aria-label", "Filter tasks").children(
           filters.map((value, i) =>

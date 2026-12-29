@@ -67,7 +67,7 @@ test("a pending read after rename blocks stale row actions until new data arrive
         // Dispatch directly as well, bypassing the browser's disabled attribute.
         yield* fire(button)
       }
-      expect(root.model()).toMatchObject({ editId: null, draft: "" })
+      expect(root.model()).toMatchObject({ editor: { _tag: "New" }, draft: "" })
       expect(calls).toEqual(["list", "rename", "list"])
       yield* Deferred.succeed(read, output([next]))
       yield* TestHost.settle
@@ -95,7 +95,10 @@ test("refresh pauses an edit even for keyboard submits and resumes without losin
       yield* Deferred.succeed(read, output([row]))
       yield* TestHost.settle
       expect(disabled(primary)).toBe(false)
-      expect(root.model()).toMatchObject({ editId: row.id, draft: "In progress" })
+      expect(root.model()).toMatchObject({
+        editor: { _tag: "Editing", id: row.id },
+        draft: "In progress",
+      })
     }),
   ))
 
@@ -139,7 +142,7 @@ test.each(["create", "rename", "setCompleted", "remove"])(
         expect(root.model()).toMatchObject({
           busy: false,
           draft: "Keep me",
-          editId: method === "rename" ? row.id : null,
+          editor: method === "rename" ? { _tag: "Editing", id: row.id } : { _tag: "New" },
         })
       }),
     ),
@@ -159,11 +162,89 @@ test("network failure preserves the edit target for a deliberate retry", () =>
       yield* fire(edit)
       yield* input(updated.title)
       yield* save()
-      expect(root.model()).toMatchObject({ draft: updated.title, editId: row.id })
+      expect(root.model()).toMatchObject({
+        draft: updated.title,
+        editor: { _tag: "Editing", id: row.id },
+      })
       expect(root.text()).toContain("Could not confirm")
       yield* save()
       expect(calls).toEqual(["list", "rename", "list", "rename", "list"])
-      expect(root.model()).toMatchObject({ draft: "", editId: null })
+      expect(root.model()).toMatchObject({ draft: "", editor: { _tag: "New" } })
       expect(root.text()).toContain(updated.title)
+    }),
+  ))
+
+const missing = () =>
+  Response.json(
+    { json: { defined: true, code: "NOT_FOUND", message: "Task no longer exists" } },
+    { status: 404 },
+  )
+
+test("a deleted edit survives a failed read and requires an explicit choice to create once", () =>
+  run(
+    Effect.gen(function* () {
+      const copy = { ...row, id: "2", title: "Keep this" }
+      const { root, calls, fire, input, save } = yield* mount(
+        output([row]),
+        missing(),
+        new TypeError("offline"),
+        output([]),
+        output(copy),
+        output([copy]),
+      )
+      yield* fire(edit)
+      yield* input(copy.title)
+      yield* save()
+      expect(root.text()).toContain("no longer exists")
+      expect(root.model()?.draft).toBe(copy.title)
+      yield* fire(Locator.text("Try again"))
+      yield* save()
+      expect(calls).toEqual(["list", "rename", "list", "list"])
+      yield* fire(Locator.text("Add as new"))
+      expect(calls).toEqual(["list", "rename", "list", "list", "create", "list"])
+      expect(root.model()?.draft).toBe("")
+      expect(root.text()).toContain(copy.title)
+    }),
+  ))
+
+test("only a successful full list can retire a filtered edit without a write", () =>
+  run(
+    Effect.gen(function* () {
+      const { root, calls, fire, input } = yield* mount(
+        output([row]),
+        new TypeError("offline"),
+        output([row]),
+        output([]),
+      )
+      yield* fire(edit)
+      yield* input("Local title")
+      yield* fire(Locator.text("Completed"))
+      yield* fire(refresh)
+      expect(root.text()).toContain("Save")
+      yield* fire(Locator.text("Try again"))
+      expect(root.text()).toContain("Save")
+      yield* fire(refresh)
+      expect(root.text()).toContain("no longer exists")
+      expect(root.model()?.draft).toBe("Local title")
+      yield* fire(Locator.text("Discard"))
+      expect(root.model()?.draft).toBe("")
+      expect(calls).toEqual(["list", "list", "list", "list"])
+    }),
+  ))
+
+test("an HTTP route miss is not a missing task", () =>
+  run(
+    Effect.gen(function* () {
+      const { root, fire, input, save } = yield* mount(
+        output([row]),
+        Response.json({ error: "Not found" }, { status: 404 }),
+        output([row]),
+      )
+      yield* fire(edit)
+      yield* input("Keep this")
+      yield* save()
+      expect(root.text()).toContain("Unexpected response")
+      expect(root.text()).toContain("Save")
+      expect(root.model()?.draft).toBe("Keep this")
     }),
   ))
