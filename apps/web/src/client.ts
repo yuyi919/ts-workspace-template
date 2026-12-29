@@ -59,7 +59,10 @@ export function apiLayer(origin: string, fetch = globalThis.fetch) {
       run(action).pipe(
         Effect.asVoid,
         Effect.mapError((error): typeof WriteFailure.Type => {
-          if (isDefinedError(error) && error.code === "NOT_FOUND") return "NOT_FOUND"
+          // A missing route or another task is not evidence that this task was deleted.
+          if (isDefinedError(error) && error.code === "NOT_FOUND") {
+            return "id" in action && error.data.id === action.id ? "NOT_FOUND" : "INVALID_RESPONSE"
+          }
           if (
             error instanceof MalformedResponseError ||
             (error instanceof ORPCError && error.cause instanceof ValidationError)

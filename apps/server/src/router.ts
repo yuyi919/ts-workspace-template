@@ -58,21 +58,21 @@ export const router = api.router({
   rename: api.rename.handler(
     handlerGen(function* ({ input, errors }) {
       const row = yield* (yield* TodoStore).change(input.id, { title: normalizeLabel(input.title) })
-      if (!row) return yield* Effect.fail(errors.NOT_FOUND())
+      if (!row) return yield* Effect.fail(errors.NOT_FOUND({ data: { id: input.id } }))
       return row
     }),
   ),
   setCompleted: api.setCompleted.handler(
     handlerGen(function* ({ input, errors }) {
       const row = yield* (yield* TodoStore).change(input.id, { completed: input.completed })
-      if (!row) return yield* Effect.fail(errors.NOT_FOUND())
+      if (!row) return yield* Effect.fail(errors.NOT_FOUND({ data: { id: input.id } }))
       return row
     }),
   ),
   remove: api.remove.handler(
     handlerGen(function* ({ input, errors }) {
       const row = yield* (yield* TodoStore).change(input.id, null)
-      if (!row) return yield* Effect.fail(errors.NOT_FOUND())
+      if (!row) return yield* Effect.fail(errors.NOT_FOUND({ data: { id: input.id } }))
       return row
     }),
   ),

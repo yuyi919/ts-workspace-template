@@ -9,7 +9,8 @@ export const Todo = Schema.Struct({ id: Schema.String, title: Title, completed: 
 export type Todo = typeof Todo.Type
 export const Todos = Schema.Array(Todo)
 const standard = Schema.toStandardSchemaV1
-const existing = oc.errors({ NOT_FOUND: { message: "Task no longer exists" } })
+const target = standard(Schema.Struct({ id: Schema.String }))
+const existing = oc.errors({ NOT_FOUND: { message: "Task no longer exists", data: target } })
 export const contract = {
   list: oc.output(standard(Todos)),
   create: oc.input(standard(Schema.Struct({ title: Title }))).output(standard(Todo)),
@@ -19,5 +20,5 @@ export const contract = {
   setCompleted: existing
     .input(standard(Schema.Struct({ id: Schema.String, completed: Schema.Boolean })))
     .output(standard(Todo)),
-  remove: existing.input(standard(Schema.Struct({ id: Schema.String }))).output(standard(Todo)),
+  remove: existing.input(target).output(standard(Todo)),
 }

@@ -174,9 +174,9 @@ test("network failure preserves the edit target for a deliberate retry", () =>
     }),
   ))
 
-const missing = () =>
+const missing = (id = row.id) =>
   Response.json(
-    { json: { defined: true, code: "NOT_FOUND", message: "Task no longer exists" } },
+    { json: { defined: true, code: "NOT_FOUND", message: "Task no longer exists", data: { id } } },
     { status: 404 },
   )
 
@@ -248,3 +248,28 @@ test("an HTTP route miss is not a missing task", () =>
       expect(root.model()?.draft).toBe("Keep this")
     }),
   ))
+
+test.each(["procedure", "different task"])(
+  "a missing %s does not orphan the current edit",
+  (target) =>
+    run(
+      Effect.gen(function* () {
+        const failure =
+          target === "procedure"
+            ? Response.json(
+                { json: { defined: false, code: "NOT_FOUND", message: "No procedure" } },
+                { status: 404 },
+              )
+            : missing("another-id")
+        const { root, fire, input, save } = yield* mount(output([row]), failure, output([row]))
+        yield* fire(edit)
+        yield* input("Keep this")
+        yield* save()
+        expect(root.model()).toMatchObject({
+          draft: "Keep this",
+          editor: { _tag: "Editing", id: row.id },
+        })
+        expect(root.text()).not.toContain("no longer exists")
+      }),
+    ),
+)

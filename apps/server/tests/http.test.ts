@@ -39,7 +39,10 @@ test("oRPC validates input and preserves domain errors over HTTP", async () => {
     })
     await client.remove({ id })
     expect((await client.list()).some((row) => row.id === id)).toBe(false)
-    await expect(client.remove({ id })).rejects.toMatchObject({ code: "NOT_FOUND" })
+    const missing = { defined: true, code: "NOT_FOUND", data: { id } }
+    await expect(client.remove({ id })).rejects.toMatchObject(missing)
+    await expect(client.rename({ id, title: "Late" })).rejects.toMatchObject(missing)
+    await expect(client.setCompleted({ id, completed: false })).rejects.toMatchObject(missing)
     await expect(client.create({ title: "  " })).rejects.toMatchObject({ code: "BAD_REQUEST" })
   })
 })
