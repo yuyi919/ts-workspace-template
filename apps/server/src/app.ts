@@ -1,21 +1,20 @@
-import { createServer, type RequestListener, type ServerResponse } from "node:http"
+import { createServer, type ServerResponse } from "node:http"
 import { RPCHandler } from "@orpc/server/node"
 import { apiPath, healthPath, rpcPath } from "@starter/contract"
 import { Context } from "effect"
-import { FindMyWay } from "effect/http"
 import sirv from "sirv"
 import { router, TodoStore, memoryStore } from "./router.ts"
 
-function json(response: ServerResponse, status: number, body: object): void {
+const health = new URLPattern({ pathname: healthPath })
+// Reserve /api and its descendants, but leave paths like /apiary.txt alone.
+const api = new URLPattern({ pathname: `${apiPath}{/*}?` })
+
+function json(response: ServerResponse, status: number, body: object) {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
   })
   response.end(JSON.stringify(body))
-}
-
-function notFound(response: ServerResponse) {
-  json(response, 404, { error: "Not found" })
 }
 
 function methodNotAllowed(response: ServerResponse, allow: string) {
@@ -24,41 +23,31 @@ function methodNotAllowed(response: ServerResponse, allow: string) {
 }
 
 export function createApp(webRoot?: string) {
-  const routes = FindMyWay.make<RequestListener>(FindMyWay.strictConfig)
+  const serveWeb = webRoot === undefined ? undefined : sirv(webRoot)
   const handler = new RPCHandler(router)
   const context = { "effect/context": Context.make(TodoStore, memoryStore()) }
 
-  routes.all(healthPath, (request, response) => {
-    if (request.method !== "GET") return methodNotAllowed(response, "GET")
-    json(response, 200, { status: "ok" })
-  })
+  return createServer(async (request, response) => {
+    try {
+      response.setHeader("cache-control", "no-store")
+      const { matched } = await handler.handle(request, response, { prefix: rpcPath, context })
+      if (matched) return
 
-  // Reserve the entire API namespace. Only oRPC matches the RPC prefix and procedures.
-  routes.all(apiPath, (_, response) => notFound(response))
-  routes.all(`${apiPath}/*`, (request, response) => {
-    response.setHeader("cache-control", "no-store")
-    void handler
-      .handle(request, response, { prefix: rpcPath, context })
-      .then(({ matched }) => {
-        if (!matched) notFound(response)
-      })
-      .catch(() => {
-        if (response.headersSent) response.destroy()
-        else json(response, 500, { error: "Request failed" })
-      })
-  })
-
-  if (webRoot !== undefined) {
-    const serveWeb = sirv(webRoot)
-    routes.on(["GET", "HEAD"], "*", (request, response) => {
-      serveWeb(request, response, () => notFound(response))
-    })
-  }
-
-  return createServer((request, response) => {
-    const route = routes.find(request.method ?? "GET", request.url ?? "/")
-    if (route) return route.handler(request, response)
-    if (webRoot === undefined) return notFound(response)
-    methodNotAllowed(response, "GET, HEAD")
+      // An unmatched request can still be an API miss. Never serve it as a page.
+      const url = request.url ?? "/"
+      if (health.test(url, "http://localhost")) {
+        if (request.method !== "GET") return methodNotAllowed(response, "GET")
+        return json(response, 200, { status: "ok" })
+      }
+      const notFound = () => json(response, 404, { error: "Not found" })
+      if (!serveWeb || api.test(url, "http://localhost")) return notFound()
+      if (request.method !== "GET" && request.method !== "HEAD")
+        return methodNotAllowed(response, "GET, HEAD")
+      response.removeHeader("cache-control")
+      serveWeb(request, response, notFound)
+    } catch {
+      if (response.headersSent) response.destroy()
+      else json(response, 500, { error: "Request failed" })
+    }
   })
 }

@@ -56,6 +56,8 @@ async function checkApi(base: string) {
 
   for (const [method, path] of [
     ["GET", apiPath],
+    ["GET", apiPath + "/"],
+    ["GET", apiPath + "?page=1"],
     ["GET", apiPath + "/missing"],
     ["GET", rpcPath + "/list"],
     ["POST", rpcPath],
@@ -64,8 +66,15 @@ async function checkApi(base: string) {
   ] as const) {
     const response = await fetch(base + path, { method })
     expect(response.status, method + " " + path).toBe(404)
+    expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.json()).toEqual({ error: "Not found" })
   }
+
+  // A matched procedure owns its response even when validation fails.
+  const invalid = await fetch(base + rpcPath + "/rename", { method: "POST" })
+  expect(invalid.status).toBe(400)
+  expect(invalid.headers.get("cache-control")).toBe("no-store")
+  expect(await invalid.json()).toMatchObject({ json: { code: "BAD_REQUEST" } })
 
   const list = await fetch(base + rpcPath + "/list?test=1", { method: "POST" })
   expect(list.status).toBe(200)
@@ -88,11 +97,13 @@ test("static files only serve reads outside the API namespace", async () => {
     writeFileSync(join(dir, "api", "index.html"), "shadow")
     writeFileSync(join(dir, "api", "rpc", "list.html"), "shadow")
     writeFileSync(join(dir, "index.html"), "starter")
+    writeFileSync(join(dir, "apiary.txt"), "public")
     await withApp(dir, async (base) => {
       await checkApi(base)
       const page = await fetch(base)
       expect(page.headers.get("cache-control")).not.toBe("no-store")
       expect(await page.text()).toBe("starter")
+      expect(await (await fetch(base + "/apiary.txt")).text()).toBe("public")
       expect((await fetch(base, { method: "HEAD" })).status).toBe(200)
       const write = await fetch(base + "/index.html", { method: "POST" })
       expect(write.status).toBe(405)
