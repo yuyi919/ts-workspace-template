@@ -114,3 +114,56 @@ test("retrying a failed read after a successful write never repeats the write", 
       expect(root.text()).toContain("No tasks yet")
     }),
   ))
+
+test.each(["create", "rename", "setCompleted", "remove"])(
+  "%s rejects an empty or invalid successful response and keeps the draft",
+  (method) =>
+    run(
+      Effect.gen(function* () {
+        const invalid =
+          method === "create"
+            ? new Response(null, { status: 204 })
+            : output({ ...row, completed: 1 })
+        const { root, calls, fire, input, save } = yield* mount(
+          output([row]),
+          invalid,
+          output([row]),
+        )
+        if (method === "rename") yield* fire(edit)
+        yield* input("Keep me")
+        if (method === "setCompleted") yield* fire(toggle)
+        else if (method === "remove") yield* fire(remove)
+        else yield* save()
+        expect(calls).toEqual(["list", method, "list"])
+        expect(root.text()).toContain("Unexpected response")
+        expect(root.model()).toMatchObject({
+          busy: false,
+          draft: "Keep me",
+          editId: method === "rename" ? row.id : null,
+        })
+      }),
+    ),
+)
+
+test("network failure preserves the edit target for a deliberate retry", () =>
+  run(
+    Effect.gen(function* () {
+      const updated = { ...row, title: "Revised" }
+      const { root, calls, fire, input, save } = yield* mount(
+        output([row]),
+        new TypeError("offline"),
+        output([row]),
+        output(updated),
+        output([updated]),
+      )
+      yield* fire(edit)
+      yield* input(updated.title)
+      yield* save()
+      expect(root.model()).toMatchObject({ draft: updated.title, editId: row.id })
+      expect(root.text()).toContain("Could not confirm")
+      yield* save()
+      expect(calls).toEqual(["list", "rename", "list", "rename", "list"])
+      expect(root.model()).toMatchObject({ draft: "", editId: null })
+      expect(root.text()).toContain(updated.title)
+    }),
+  ))

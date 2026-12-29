@@ -3,10 +3,15 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { normalizeLabel } from "@starter/shared"
-import { Action, List, Write } from "./client.ts"
+import { Action, List, Write, WriteFailure } from "./client.ts"
 
 const filters = ["All", "Active", "Completed"] as const
 const Filter = Schema.Literals(filters)
+const failureMessages = {
+  NOT_FOUND: "This task no longer exists.",
+  INVALID_RESPONSE: "Unexpected response. Refresh to check your tasks before trying again.",
+  UNCONFIRMED: "Could not confirm the change. Refresh to check your tasks before trying again.",
+}
 const Msg = UiSchema.TaggedEnum({
   Draft: { value: Schema.String },
   Filter: { value: Filter },
@@ -15,7 +20,7 @@ const Msg = UiSchema.TaggedEnum({
   Save: {},
   Run: { action: Action },
   Saved: { action: Action },
-  Failed: { error: Schema.String },
+  Failed: { error: WriteFailure },
 })
 const model = Schema.Struct({
   draft: Schema.String,
@@ -78,7 +83,7 @@ export const Board = Html.component({
         })
       return $.evolve({ busy: false })
     },
-    Failed: ($, { error }) => $.evolve({ busy: false, error }),
+    Failed: ($, { error }) => $.evolve({ busy: false, error: failureMessages[error] }),
   },
   view: (h, m) => {
     const result = h.queries.rows
