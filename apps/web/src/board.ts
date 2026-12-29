@@ -32,13 +32,15 @@ const model = Schema.Struct({
   draft: Schema.String,
   editor: Editor,
   filter: Filter,
-  error: Schema.String,
+  error: Schema.NullOr(WriteFailure),
   busy: Schema.Boolean,
 })
 const rowLocked = (m: typeof model.Type, waiting: boolean) =>
   m.busy || m.editor._tag !== "New" || waiting
 const saveLocked = (m: typeof model.Type, waiting: boolean) =>
-  m.busy || (m.editor._tag === "Editing" && waiting) || !normalizeLabel(m.draft)
+  m.busy ||
+  (waiting && (m.editor._tag === "Editing" || m.error !== null)) ||
+  !normalizeLabel(m.draft)
 
 const submit = (action: typeof Action.Type) =>
   Write.make({ action }).pipe(
@@ -54,7 +56,7 @@ export const Board = Html.component({
   message: Msg,
   queries: { rows: { query: List, args: () => ({}), onChange: () => Msg.Reconcile() } },
 }).make({
-  init: () => ({ draft: "", editor: Editor.New(), filter: "All", error: "", busy: false }),
+  init: () => ({ draft: "", editor: Editor.New(), filter: "All", error: null, busy: false }),
   update: {
     Draft: ($, { value }) => $.evolve({ draft: value }),
     Filter: ($, { value }) => $.evolve({ filter: value }),
@@ -64,17 +66,17 @@ export const Board = Html.component({
         return $.model
       const row = rows.value.find((item) => item.id === id)
       return row
-        ? $.evolve({ editor: Editor.Editing({ id }), draft: row.title, error: "" })
+        ? $.evolve({ editor: Editor.Editing({ id }), draft: row.title, error: null })
         : $.model
     },
-    Cancel: ($) => $.evolve({ editor: Editor.New(), draft: "", error: "" }),
+    Cancel: ($) => $.evolve({ editor: Editor.New(), draft: "", error: null }),
     Reconcile: ($) => {
       const { editor } = $.model
       const rows = $.queries.rows
       if (editor._tag !== "Editing" || rows.waiting || !AsyncResult.isSuccess(rows)) return $.model
       return rows.value.some((row) => row.id === editor.id)
         ? $.model
-        : $.evolve({ editor: Editor.Deleted(), error: "" })
+        : $.evolve({ editor: Editor.Deleted(), error: null })
     },
     Save: ($, { asNew }) => {
       const { editor } = $.model
@@ -84,12 +86,12 @@ export const Board = Html.component({
       const title = normalizeLabel($.model.draft)
       const action =
         editor._tag === "Editing" ? Action.Rename({ id: editor.id, title }) : Action.Add({ title })
-      return $.evolve({ busy: true, error: "" }).run(submit(action))
+      return $.evolve({ busy: true, error: null }).run(submit(action))
     },
     Run: ($, { action }) => {
       if ($.model.busy || $.queries.rows.waiting) return $.model
       if (action._tag !== "Refresh" && $.model.editor._tag !== "New") return $.model
-      return $.evolve({ busy: true, error: "" }).run(submit(action))
+      return $.evolve({ busy: true, error: null }).run(submit(action))
     },
     Saved: ($, { action }) => {
       if (action._tag === "Add" || action._tag === "Rename")
@@ -109,8 +111,8 @@ export const Board = Html.component({
         editor._tag === "Editing" &&
         action.id === editor.id
       )
-        return $.evolve({ busy: false, editor: Editor.Deleted(), error: "" })
-      return $.evolve({ busy: false, error: failureMessages[error] })
+        return $.evolve({ busy: false, editor: Editor.Deleted(), error: null })
+      return $.evolve({ busy: false, error })
     },
   },
   view: (h, m) => {
@@ -123,8 +125,11 @@ export const Board = Html.component({
     const editing = m.editor._tag === "Editing"
     const deleted = m.editor._tag === "Deleted"
     const alert =
-      m.error ||
-      (deleted ? "This task no longer exists. Add your draft as a new task or discard it." : "")
+      m.error !== null
+        ? failureMessages[m.error]
+        : deleted
+          ? "This task no longer exists. Add your draft as a new task or discard it."
+          : ""
     const locked = rowLocked(m, result.waiting)
     const refreshing = m.busy || result.waiting
     const refresh = Msg.Run({ action: Action.Refresh() })

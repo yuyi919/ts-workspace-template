@@ -14,7 +14,7 @@
 
 默认模板采用 Effect UI 和 oRPC v2 的 Todo 示例。以浏览器与 Node 的真实联调、共享契约和独立制品验收为选型依据。派生项目可以替换 UI 层，仍需验证相同的端到端行为。
 
-- contract 用 Effect Schema 定义 Todo，经 Standard Schema 接入 oRPC。服务端验证输入与输出。客户端通过 RPCLink 的 ResponseValidationLinkPlugin 校验列表和每次写入的响应，只有校验成功后才能清空已提交的草稿。
+- contract 用 Effect Schema 定义 Todo，经 Standard Schema 接入 oRPC。服务端验证输入与输出。客户端通过 RPCLink 的 ResponseValidationLinkPlugin 校验列表和每次写入的响应，成功响应还要与写入时发送的 ID、规范化标题或完成状态一致，才能清空已提交的草稿。
 - Web 用 BrowserHost 挂载组件。组件管理草稿、筛选和操作状态。写入结束后按标签刷新列表，回读期间禁用旧行操作和已有编辑的保存。手动刷新只触发重新查询。
 - 改名收到契约声明的 `NOT_FOUND` 且错误数据中的任务 ID 与请求一致，或成功回读的完整列表已不含编辑目标时，保留草稿供用户选择另存或放弃。筛选结果、网络失败和响应格式错误不作为删除依据。写入结果不确定时先核对列表，禁止自动重放。
 - Node 用 Effect 内置的 FindMyWay 声明健康检查、API 与静态资源入口，RPC 前缀与过程匹配交给 oRPC 的 RPCHandler。保留 Node 适配器以复用现有启停流程，避免额外的 HTTP 框架。

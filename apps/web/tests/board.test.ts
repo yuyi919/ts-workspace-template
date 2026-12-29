@@ -273,3 +273,46 @@ test.each(["procedure", "different task"])(
       }),
     ),
 )
+
+test.each([{ ...row, id: "other", title: "Revised" }, row])(
+  "rename keeps the draft when the server acknowledges $id as $title",
+  (reply) =>
+    run(
+      Effect.gen(function* () {
+        const { root, fire, input, save } = yield* mount(
+          output([row]),
+          output(reply),
+          output([row]),
+        )
+        yield* fire(edit)
+        yield* input("Revised")
+        yield* save()
+        expect(root.model()).toMatchObject({
+          draft: "Revised",
+          editor: { _tag: "Editing", id: row.id },
+        })
+        expect(root.text()).toContain("Unexpected response")
+      }),
+    ),
+)
+
+test("an unconfirmed create cannot be repeated while the list is being checked", () =>
+  run(
+    Effect.gen(function* () {
+      const read = yield* Deferred.make<Response>()
+      const { root, calls, disabled, input, save } = yield* mount(
+        output([]),
+        new Response(null, { status: 204 }),
+        Effect.runPromise(Deferred.await(read)),
+      )
+      yield* input("Keep me")
+      yield* save()
+      expect(disabled(primary)).toBe(true)
+      yield* save()
+      expect(calls).toEqual(["list", "create", "list"])
+      yield* Deferred.succeed(read, output([]))
+      yield* TestHost.settle
+      expect(disabled(primary)).toBe(false)
+      expect(root.model()?.draft).toBe("Keep me")
+    }),
+  ))

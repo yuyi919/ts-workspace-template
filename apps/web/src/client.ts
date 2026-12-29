@@ -39,10 +39,8 @@ export function apiLayer(origin: string, fetch = globalThis.fetch) {
     }),
   )
   const api = createEffectClient(client)
-  function run(action: typeof Action.Type) {
+  function mutate(action: Exclude<typeof Action.Type, { _tag: "Refresh" }>) {
     switch (action._tag) {
-      case "Refresh":
-        return Effect.void
       case "Add":
         return api.create({ title: action.title })
       case "Rename":
@@ -55,9 +53,9 @@ export function apiLayer(origin: string, fetch = globalThis.fetch) {
   }
   return Layer.merge(
     List.toLayer(() => api.list().pipe(Effect.mapError(() => "Could not load tasks."))),
-    Write.toLayer(({ action }) =>
-      run(action).pipe(
-        Effect.asVoid,
+    Write.toLayer(({ action }) => {
+      if (action._tag === "Refresh") return Effect.void
+      return mutate(action).pipe(
         Effect.mapError((error): typeof WriteFailure.Type => {
           // A missing route or another task is not evidence that this task was deleted.
           if (isDefinedError(error) && error.code === "NOT_FOUND") {
@@ -70,7 +68,17 @@ export function apiLayer(origin: string, fetch = globalThis.fetch) {
             return "INVALID_RESPONSE"
           return "UNCONFIRMED"
         }),
-      ),
-    ),
+        Effect.flatMap((todo) => {
+          // A valid Todo must also acknowledge the fields we sent.
+          if (
+            ("id" in action && todo.id !== action.id) ||
+            ("title" in action && todo.title !== action.title) ||
+            ("completed" in action && todo.completed !== action.completed)
+          )
+            return Effect.fail("INVALID_RESPONSE" as const)
+          return Effect.void
+        }),
+      )
+    }),
   )
 }
