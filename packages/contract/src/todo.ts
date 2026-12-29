@@ -1,8 +1,9 @@
 import { oc } from "@orpc/contract"
 import { Schema } from "effect"
 
-export const healthPath = "/api/health"
-export const rpcPath = "/api/rpc"
+export const apiPath = "/api"
+export const healthPath = `${apiPath}/health` as const
+export const rpcPath = `${apiPath}/rpc` as const
 export const Title = Schema.String.check(Schema.isPattern(/\S/u), Schema.isMaxLength(120))
 export const Todo = Schema.Struct({ id: Schema.String, title: Title, completed: Schema.Boolean })
 export type Todo = typeof Todo.Type
