@@ -8,6 +8,14 @@
       "source": "yuyi919/workflow-skills",
       "sourceType": "github"
     },
+    "module-boundaries": {
+      "commit": "195ccea9a372769385d211332d4d234cdf40bd45",
+      "computedHash": "dde608c4acf378f38473d6adcff6cf3e049f958f763b8c235b651929db748779",
+      "installMode": "copy",
+      "skillPath": "skills/module-boundaries/SKILL.md",
+      "source": "yuyi919/workflow-skills",
+      "sourceType": "github"
+    },
     "vite-plus-workflow": {
       "commit": "b84a3f77be42115bcaa90e58144105a09eb5ec85",
       "computedHash": "6b0c495b39e99f5552276a7976ba24cda8bde892d563531529238db2db030571",

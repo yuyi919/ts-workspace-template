@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path"
 import { expect, test } from "vite-plus/test"
 
 const ROOT = resolve(import.meta.dirname, "..")
+const PROJECT_SKILLS = ["backlog-workflow", "module-boundaries", "vite-plus-workflow"]
 const DOC_FILES = [
   "AGENTS.md",
   "README.md",
@@ -10,18 +11,20 @@ const DOC_FILES = [
   "docs/ARCHITECTURE.md",
   "docs/REVIEW.md",
   ".agents/skills/README.md",
-  ".agents/skills/backlog-workflow/SKILL.md",
-  ".agents/skills/vite-plus-workflow/SKILL.md",
+  ".agents/module-boundaries/profile.md",
+  ...PROJECT_SKILLS.map((name) => `.agents/skills/${name}/SKILL.md`),
 ]
 
-test("a fresh checkout includes both documented project skills and their source records", () => {
+test("a fresh checkout includes the documented project skills and their source records", () => {
   const lock = JSON.parse(readFileSync(resolve(ROOT, "skills-lock.json"), "utf8")) as {
     skills: Record<string, unknown>
   }
   const guide = readFileSync(resolve(ROOT, "AGENTS.md"), "utf8")
-  for (const name of ["backlog-workflow", "vite-plus-workflow"]) {
+  const index = readFileSync(resolve(ROOT, ".agents/skills/README.md"), "utf8")
+  for (const name of PROJECT_SKILLS) {
     const dir = `.agents/skills/${name}`
     expect(guide).toContain(`(${dir}/SKILL.md)`)
+    expect(index).toContain(`(${name}/SKILL.md)`)
     expect(lock.skills[name]).toMatchObject({
       source: "yuyi919/workflow-skills",
       skillPath: `skills/${name}/SKILL.md`,
@@ -29,9 +32,14 @@ test("a fresh checkout includes both documented project skills and their source 
     })
     expect(existsSync(resolve(ROOT, dir, "LICENSE"))).toBe(true)
   }
-  expect(existsSync(resolve(ROOT, ".agents/skills/backlog-workflow/scripts/inspect.mjs"))).toBe(
-    true,
-  )
+  for (const file of [
+    "backlog-workflow/scripts/inspect.mjs",
+    "module-boundaries/scripts/audit-boundaries.mjs",
+    "module-boundaries/scripts/graph.mjs",
+    "module-boundaries/scripts/typescript.mjs",
+  ]) {
+    expect(existsSync(resolve(ROOT, ".agents/skills", file)), file).toBe(true)
+  }
 })
 
 test("multi-harness entry files forward cleanly to AGENTS.md", () => {

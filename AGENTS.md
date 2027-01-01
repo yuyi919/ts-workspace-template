@@ -11,6 +11,7 @@
 
 | 改动 | 先读 |
 | --- | --- |
+| 设计或拆分模块、调整公开入口或依赖方向、评审结构 | 优先使用 [module-boundaries](.agents/skills/module-boundaries/SKILL.md)，对照[本项目边界](.agents/module-boundaries/profile.md) |
 | 起步、端口、模板改名 | [README](README.md) |
 | 构建、测试、隔离产物验证 | [CONTRIBUTING](CONTRIBUTING.md) |
 | 跨包边界、增包、共享包导出 | [架构](docs/ARCHITECTURE.md) 和 [ADR 0002](docs/adr/0002-packed-shared-packages.md) |
