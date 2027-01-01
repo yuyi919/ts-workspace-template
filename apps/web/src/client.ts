@@ -1,10 +1,11 @@
-import { createORPCClient } from "@orpc/client"
+import { createORPCClient, isDefinedError, MalformedResponseError, ORPCError } from "@orpc/client"
 import { RPCLink } from "@orpc/client/fetch"
-import type { RouterContractClient } from "@orpc/contract"
+import { type RouterContractClient, ValidationError } from "@orpc/contract"
+import { ResponseValidationLinkPlugin } from "@orpc/contract/plugins"
 import { createEffectClient } from "@orpc/effect"
 import { Effect, Layer, Schema } from "effect"
 import { Command, Query, UiSchema } from "effect/ui"
-import { type contract, rpcPath, Todos } from "@starter/contract"
+import { contract, rpcPath, Todos } from "@starter/contract"
 
 export const Action = UiSchema.TaggedEnum({
   Add: { title: Schema.String },
@@ -20,22 +21,26 @@ export class List extends Query.Service<List>()("todos/list", {
   error: Schema.String,
   tags: [tag],
 }) {}
+export const WriteFailure = Schema.Literals(["NOT_FOUND", "INVALID_RESPONSE", "UNCONFIRMED"])
 export class Write extends Command.Service<Write>()("todos/write", {
   args: { action: Action },
   success: Schema.Void,
-  error: Schema.String,
+  error: WriteFailure,
   invalidates: () => [tag],
 }) {}
 
-export function apiLayer(origin: string) {
+export function apiLayer(origin: string, fetch = globalThis.fetch) {
   const client: RouterContractClient<typeof contract> = createORPCClient(
-    new RPCLink({ origin, url: rpcPath }),
+    new RPCLink({
+      origin,
+      url: rpcPath,
+      fetch,
+      plugins: [new ResponseValidationLinkPlugin(contract)],
+    }),
   )
   const api = createEffectClient(client)
-  function run(action: typeof Action.Type) {
+  function mutate(action: Exclude<typeof Action.Type, { _tag: "Refresh" }>) {
     switch (action._tag) {
-      case "Refresh":
-        return Effect.void
       case "Add":
         return api.create({ title: action.title })
       case "Rename":
@@ -47,17 +52,33 @@ export function apiLayer(origin: string) {
     }
   }
   return Layer.merge(
-    List.toLayer(() =>
-      api.list().pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Todos)),
-        Effect.mapError(() => "Could not load tasks."),
-      ),
-    ),
-    Write.toLayer(({ action }) =>
-      run(action).pipe(
-        Effect.asVoid,
-        Effect.mapError(() => "Could not save. Refresh to check your tasks."),
-      ),
-    ),
+    List.toLayer(() => api.list().pipe(Effect.mapError(() => "Could not load tasks."))),
+    Write.toLayer(({ action }) => {
+      if (action._tag === "Refresh") return Effect.void
+      return mutate(action).pipe(
+        Effect.mapError((error): typeof WriteFailure.Type => {
+          // A missing route or another task is not evidence that this task was deleted.
+          if (isDefinedError(error) && error.code === "NOT_FOUND") {
+            return "id" in action && error.data.id === action.id ? "NOT_FOUND" : "INVALID_RESPONSE"
+          }
+          if (
+            error instanceof MalformedResponseError ||
+            (error instanceof ORPCError && error.cause instanceof ValidationError)
+          )
+            return "INVALID_RESPONSE"
+          return "UNCONFIRMED"
+        }),
+        Effect.flatMap((todo) => {
+          // A valid Todo must also acknowledge the fields we sent.
+          if (
+            ("id" in action && todo.id !== action.id) ||
+            ("title" in action && todo.title !== action.title) ||
+            ("completed" in action && todo.completed !== action.completed)
+          )
+            return Effect.fail("INVALID_RESPONSE" as const)
+          return Effect.void
+        }),
+      )
+    }),
   )
 }

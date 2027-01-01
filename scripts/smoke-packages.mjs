@@ -33,7 +33,8 @@ function stageLibrary(folder, internalModule) {
   )
   // Resolve declared third-party packages without linking workspace source.
   for (const name of Object.keys(pkg.dependencies ?? {})) {
-    const link = join(dest, "node_modules", name)
+    // The consumer also imports @orpc/contract directly to infer the client.
+    const link = join(name === "@orpc/contract" ? stage : dest, "node_modules", name)
     mkdirSync(dirname(link), { recursive: true })
     symlinkSync(realpathSync(join(source, "node_modules", name)), link, "junction")
   }
@@ -58,7 +59,8 @@ try {
   writeFileSync(
     types,
     `
-    import { type Todo } from ${contract}
+    import type { RouterContractClient } from "@orpc/contract"
+    import type { contract, Todo } from ${contract}
     import { normalizeLabel } from ${shared}
     const response: Todo = { id:"1", title:"Hello", completed:false }
     // @ts-expect-error completion must be boolean
@@ -66,6 +68,23 @@ try {
     const normalized: string = normalizeLabel(response.title)
     // @ts-expect-error the declaration must describe a string result
     const wrong: number = normalizeLabel(normalized)
+
+    declare const client: RouterContractClient<typeof contract>
+    await client.list() satisfies readonly Todo[]
+    const { id } = await client.create({ title: normalized }) satisfies Todo
+    await client.rename({ id, title: "Updated" }) satisfies Todo
+    await client.setCompleted({ id, completed: true }) satisfies Todo
+    await client.remove({ id }) satisfies Todo
+    // @ts-expect-error create returns a string id
+    const wrongId: number = id
+    // @ts-expect-error title must be a string
+    client.create({ title: 42 })
+    // @ts-expect-error id must be a string
+    client.rename({ id: 1, title: "Updated" })
+    // @ts-expect-error completed must be a boolean
+    client.setCompleted({ id, completed: "true" })
+    // @ts-expect-error remove requires an id
+    client.remove({})
   `,
   )
   execFileSync(process.execPath, [runtime], { cwd: stage, stdio: "inherit" })
