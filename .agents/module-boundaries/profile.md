@@ -5,6 +5,7 @@
 ## 可替换示例 · 修改 Todo 标题
 
 - **状态归属**。Web 维护编辑草稿，经客户端提交修改。Server 的 `createApp` 为每个应用实例创建独立存储，服务端负责更新记录。Web 不导入 Server 源码。
+- **改名结果**。[服务端的 `rename`](../../apps/server/src/router.ts) 只更新已有记录，找不到时返回 `NOT_FOUND`。[Web 看板](../../apps/web/src/board.ts)收到 `Saved` 后清空草稿，收到 `Failed` 时保留草稿，不自动改为新增。
 - **契约与复用**。两端从 `@starter/contract` 读取协议，从 `@starter/shared` 复用纯函数 `normalizeLabel`。网络请求、存储和仅用于界面的交互状态保留在各自应用。增加字段先确认是否跨越协议，再决定是否调整契约。
 - **公开入口**。消费端用包名导入。即使构建产物里有 `label` 模块，直接导入 `@starter/shared/src/label` 也绕过了公开入口。按 [ADR 0002](../../docs/adr/0002-packed-shared-packages.md) 调整 `pack.entry`，重新构建并核对生成的 `exports` 及声明。
 
