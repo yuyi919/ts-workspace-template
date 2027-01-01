@@ -44,7 +44,7 @@ pnpm --silent dlx backlog.md@1.57.4 config get projectName
 
 ## 可选的 Agent 技能
 
-模板的 [Backlog 与 Vite+ 技能](.agents/skills/README.md) 随仓库提供。维护者若需让团队共用 Effect 和 oRPC 指引，先确认同名目录没有本地定制，再按需选择下列技能并提交副本与项目锁。构建和运行无需安装它们。
+模板随仓库提供[模块边界、Backlog 与 Vite+ 技能](.agents/skills/README.md)。创建项目后，按实际能力和公开入口替换[边界说明中的示例](.agents/module-boundaries/profile.md)。维护者若需让团队共用 Effect 和 oRPC 指引，先确认同名目录没有本地定制，再按需选择下列技能并提交副本与项目锁。构建和运行无需安装它们。
 
 ```sh
 npx skills add yuyi919/workflow-skills -p -a codex --skill effect-ts orpc orpc-contract --copy --no-gitignore -y
